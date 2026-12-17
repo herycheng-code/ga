@@ -124,6 +124,10 @@ textarea.in{min-height:84px;resize:vertical}
         <label class="f">Urgensi
           <div class="seg" id="urgensi"></div>
         </label>
+        <label class="f" id="jalur-kotak" hidden>Jalur (khusus admin GA)<select class="in" id="jalur"></select></label>
+        <label class="f" id="pengadaan-kotak" hidden>Perlu pengadaan bahan?
+          <div class="seg" id="pengadaan"></div>
+        </label>
       </div>
       <div id="f-msg"></div>
     </div>
@@ -144,7 +148,7 @@ textarea.in{min-height:84px;resize:vertical}
 <div id="toast" role="status"></div>
 
 <script>
-var S = {nama: '', pin: '', foto: '', akurasi: '', awal: null, asal: '', urgensi: ''};
+var S = {nama: '', pin: '', foto: '', akurasi: '', awal: null, asal: '', urgensi: '', ga: false, jalurList: [], pengadaan: 'Tidak'};
 var $ = function (s) { return document.querySelector(s); };
 var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; }); };
 var URL_API = 'https://script.google.com/macros/s/AKfycbySwU4Z5DPheo07BMXNRzEvKhlsweZB77XlyOIa13_RBS4gVRAnSYPtKMMvkwEIPv4/exec';
@@ -180,7 +184,7 @@ $('#l-ok').onclick = function () {
   if (!n || !p) { $('#l-msg').innerHTML = '<div class="note warn">Pilih nama dan isi PIN.</div>'; return; }
   b.disabled = true; b.textContent = 'Memeriksa…'; $('#l-msg').innerHTML = '';
   panggil('apiMasuk', n, p).then(function (d) {
-    S.nama = d.nama; S.pin = p;
+    S.nama = d.nama; S.pin = p; S.ga = !!d.ga; S.jalurList = d.jalur || [];
     try { localStorage.setItem('ga_nama', d.nama); } catch (e) {}
     $('#who').innerHTML = '<b>' + esc(d.nama) + '</b><br><a href="#" id="keluar">Keluar</a>';
     $('#keluar').onclick = function (ev) { ev.preventDefault(); location.reload(); };
@@ -205,10 +209,19 @@ function siapkanForm(divisiSaya) {
   $('#divisi').innerHTML = '<option value="">Pilih</option>' + d.divisi.map(function (x) { return '<option' + (x === divisiSaya ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('');
   segmen($('#asal'), d.asal.length ? d.asal : ['Temuan', 'Permintaan'], (d.asal[0] || 'Temuan'), 'asal');
   segmen($('#urgensi'), d.urgensi.length ? d.urgensi : ['Biasa', 'Penting', 'Darurat'], (d.urgensi[0] || 'Biasa'), 'urgensi');
+  $('#jalur-kotak').hidden = !S.ga;
+  $('#jalur').innerHTML = '<option value="">Belum ditentukan</option>' + S.jalurList.map(function (x) { return '<option>' + esc(x) + '</option>'; }).join('');
+  $('#jalur').onchange = aturPengadaan;
+  aturPengadaan();
+}
+function aturPengadaan() {
+  $('#pengadaan-kotak').hidden = !(S.ga && $('#jalur').value === 'Langsung');
+  segmen($('#pengadaan'), ['Tidak', 'Ya'], 'Tidak', 'pengadaan');
 }
 function kosongkan() {
   ['#lokasi', '#map', '#barang', '#masalah', '#spek'].forEach(function (s) { $(s).value = ''; });
   $('#jenis').value = ''; hapusFoto(); S.akurasi = '';
+  $('#jalur').value = ''; aturPengadaan();
   $('#g-msg').innerHTML = ''; $('#g-lihat').hidden = true; $('#g-manual').hidden = true; $('#f-msg').innerHTML = '';
   segmen($('#asal'), S.awal.asal.length ? S.awal.asal : ['Temuan', 'Permintaan'], (S.awal.asal[0] || 'Temuan'), 'asal');
   segmen($('#urgensi'), S.awal.urgensi.length ? S.awal.urgensi : ['Biasa', 'Penting', 'Darurat'], (S.awal.urgensi[0] || 'Biasa'), 'urgensi');
@@ -261,7 +274,8 @@ $('#map').addEventListener('input', function () { S.akurasi = ''; });
 function fmsg(h) { var e = $('#f-msg'); e.innerHTML = h; if (h) { try { e.scrollIntoView({block: 'center'}); } catch (x) {} } }
 $('#simpan').onclick = function () {
   var k = {id: idKirim, divisi: $('#divisi').value, asal: S.asal, lokasi: $('#lokasi').value.trim(), map: $('#map').value.trim(), akurasi: S.akurasi,
-           barang: $('#barang').value.trim(), jenis: $('#jenis').value, masalah: $('#masalah').value.trim(), spek: $('#spek').value.trim(), urgensi: S.urgensi, foto: S.foto};
+           barang: $('#barang').value.trim(), jenis: $('#jenis').value, masalah: $('#masalah').value.trim(), spek: $('#spek').value.trim(), urgensi: S.urgensi, foto: S.foto,
+           jalur: S.ga ? $('#jalur').value : '', pengadaan: S.pengadaan};
   var kurang = [];
   if (!k.lokasi) kurang.push('Lokasi');
   if (!k.jenis) kurang.push('Jenis pekerjaan');
