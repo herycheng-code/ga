@@ -48,6 +48,11 @@ textarea.in{min-height:84px;resize:vertical}
 .seg button.darurat[aria-pressed="true"]{background:var(--bad);border-color:var(--bad)}
 .foto{display:grid;gap:8px}
 .foto img{width:100%;max-height:260px;object-fit:contain;border-radius:10px;border:1px solid var(--line);background:#000}
+.thumbs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.thumbs:empty{display:none}
+.thumb{position:relative}
+.foto .thumb img{width:100%;max-height:none;aspect-ratio:1;object-fit:cover;border-radius:8px;border:1px solid var(--line);background:#000;display:block}
+.thumb button{position:absolute;top:3px;right:3px;width:28px;height:28px;border-radius:14px;border:0;background:rgba(0,0,0,.7);color:#fff;font-weight:700;font-size:16px;line-height:1;cursor:pointer}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .save{position:fixed;left:0;right:0;bottom:0;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 28%);z-index:6}
 .save .in2{max-width:620px;margin:0 auto;display:grid;gap:8px}
@@ -89,13 +94,12 @@ textarea.in{min-height:84px;resize:vertical}
 
     <div id="t-baru">
       <div class="card">
-        <h2>Foto</h2>
+        <h2>Foto (sampai 4)</h2>
         <div class="foto">
-          <img id="f-prev" alt="Pratinjau foto" hidden>
+          <div class="thumbs" id="f-daftar"></div>
           <div class="row">
             <button class="btn sec" id="f-btn" type="button">Ambil foto</button>
-            <button class="btn sec small" id="f-hapus" type="button" hidden>Hapus foto</button>
-            <span class="muted" id="f-info"></span>
+            <span class="muted" id="f-finfo"></span>
           </div>
           <input id="f-file" type="file" accept="image/*" capture="environment" hidden>
         </div>
@@ -143,10 +147,9 @@ textarea.in{min-height:84px;resize:vertical}
         <label class="f">Status <span class="req">*</span><select class="in" id="p-status"></select></label>
         <label class="f">Catatan / kendala<textarea class="in" id="p-catatan" maxlength="1000" placeholder="contoh: Rangka sudah terpasang, tinggal pengecatan"></textarea></label>
         <div class="foto">
-          <img id="p-prev" alt="Pratinjau foto progres" hidden>
+          <div class="thumbs" id="p-daftar"></div>
           <div class="row">
             <button class="btn sec" id="p-btn" type="button">Ambil foto progres</button>
-            <button class="btn sec small" id="p-hapus" type="button" hidden>Hapus foto</button>
             <span class="muted" id="p-finfo"></span>
           </div>
           <input id="p-file" type="file" accept="image/*" capture="environment" hidden>
@@ -173,7 +176,7 @@ textarea.in{min-height:84px;resize:vertical}
 <div id="toast" role="status"></div>
 
 <script>
-var S = {nama: '', pin: '', foto: '', akurasi: '', awal: null, asal: '', urgensi: '', ga: false, jalurList: [], langsung: 'Tidak', pengadaan: 'Tidak', fotoP: '', kerja: []};
+var S = {nama: '', pin: '', fotos: [], akurasi: '', awal: null, asal: '', urgensi: '', ga: false, jalurList: [], langsung: 'Tidak', pengadaan: 'Tidak', fotosP: [], kerja: []};
 var $ = function (s) { return document.querySelector(s); };
 var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; }); };
 var URL_API = 'https://script.google.com/macros/s/AKfycbySwU4Z5DPheo07BMXNRzEvKhlsweZB77XlyOIa13_RBS4gVRAnSYPtKMMvkwEIPv4/exec';
@@ -251,7 +254,7 @@ function aturPengadaan() {
 }
 function kosongkan() {
   ['#lokasi', '#map', '#barang', '#masalah', '#spek'].forEach(function (s) { $(s).value = ''; });
-  $('#jenis').value = ''; hapusFoto(); S.akurasi = '';
+  $('#jenis').value = ''; fotoLapor.kosong(); S.akurasi = '';
   aturLangsung();
   $('#g-msg').innerHTML = ''; $('#g-lihat').hidden = true; $('#g-manual').hidden = true; $('#f-msg').innerHTML = '';
   segmen($('#asal'), S.awal.asal.length ? S.awal.asal : ['Temuan', 'Permintaan'], (S.awal.asal[0] || 'Temuan'), 'asal');
@@ -259,28 +262,39 @@ function kosongkan() {
   idKirim = idBaru();
 }
 
-// ---------- foto: diperkecil di HP supaya cepat terkirim
-$('#f-btn').onclick = function () { $('#f-file').click(); };
-$('#f-hapus').onclick = hapusFoto;
-function hapusFoto() { S.foto = ''; $('#f-prev').hidden = true; $('#f-prev').removeAttribute('src'); $('#f-hapus').hidden = true; $('#f-info').textContent = ''; $('#f-btn').textContent = 'Ambil foto'; $('#f-file').value = ''; }
-$('#f-file').onchange = function () {
-  var f = this.files && this.files[0];
-  if (!f) return;
-  $('#f-info').textContent = 'Memproses foto…';
-  var url = URL.createObjectURL(f), img = new Image();
-  img.onload = function () {
-    var maks = 1280, w = img.naturalWidth, h = img.naturalHeight, k = Math.min(1, maks / Math.max(w, h));
-    var c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
-    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-    URL.revokeObjectURL(url);
-    try { S.foto = c.toDataURL('image/jpeg', 0.72); } catch (e) { S.foto = ''; }
-    if (!S.foto) { $('#f-info').textContent = 'Foto tidak bisa diproses. Coba lagi.'; return; }
-    $('#f-prev').src = S.foto; $('#f-prev').hidden = false; $('#f-hapus').hidden = false; $('#f-btn').textContent = 'Ganti foto';
-    $('#f-info').textContent = c.width + ' × ' + c.height + ', ' + Math.round(S.foto.length * 0.75 / 1024) + ' KB';
+// ---------- foto: diperkecil di HP supaya cepat terkirim; sampai MAKS_JML_FOTO per kiriman
+var MAKS_JML_FOTO = 4;
+function buatFoto(pre, simpan, labelAwal) {
+  function gambar() {
+    var a = S[simpan], kotak = $('#' + pre + '-daftar');
+    kotak.innerHTML = a.map(function (u, i) { return '<div class="thumb"><img src="' + u + '" alt="Foto ' + (i + 1) + '"><button type="button" data-i="' + i + '" aria-label="Hapus foto ' + (i + 1) + '">×</button></div>'; }).join('');
+    Array.prototype.forEach.call(kotak.querySelectorAll('button'), function (b) { b.onclick = function () { S[simpan].splice(+b.dataset.i, 1); gambar(); }; });
+    $('#' + pre + '-btn').textContent = a.length ? 'Tambah foto' : labelAwal;
+    $('#' + pre + '-btn').disabled = a.length >= MAKS_JML_FOTO;
+    $('#' + pre + '-finfo').textContent = a.length ? a.length + ' foto' + (a.length >= MAKS_JML_FOTO ? ' (maksimal)' : '') : '';
+  }
+  $('#' + pre + '-btn').onclick = function () { $('#' + pre + '-file').click(); };
+  $('#' + pre + '-file').onchange = function () {
+    var f = this.files && this.files[0], el = this;
+    if (!f) return;
+    $('#' + pre + '-finfo').textContent = 'Memproses foto…';
+    var url = URL.createObjectURL(f), img = new Image();
+    img.onload = function () {
+      var maks = 1280, w = img.naturalWidth, h = img.naturalHeight, k = Math.min(1, maks / Math.max(w, h)), u = '';
+      var c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url); el.value = '';
+      try { u = c.toDataURL('image/jpeg', 0.72); } catch (e) { u = ''; }
+      if (!u) { $('#' + pre + '-finfo').textContent = 'Foto tidak bisa diproses. Coba lagi.'; return; }
+      if (S[simpan].length < MAKS_JML_FOTO) S[simpan].push(u);
+      gambar();
+    };
+    img.onerror = function () { URL.revokeObjectURL(url); el.value = ''; $('#' + pre + '-finfo').textContent = 'Foto tidak terbaca. Coba lagi.'; };
+    img.src = url;
   };
-  img.onerror = function () { URL.revokeObjectURL(url); $('#f-info').textContent = 'Foto tidak terbaca. Coba lagi.'; };
-  img.src = url;
-};
+  return {kosong: function () { S[simpan] = []; gambar(); }};
+}
+var fotoLapor = buatFoto('f', 'fotos', 'Ambil foto'), fotoProgres = buatFoto('p', 'fotosP', 'Ambil foto progres');
 
 // ---------- koordinat
 $('#g-btn').onclick = function () {
@@ -305,7 +319,7 @@ $('#map').addEventListener('input', function () { S.akurasi = ''; });
 function fmsg(h) { var e = $('#f-msg'); e.innerHTML = h; if (h) { try { e.scrollIntoView({block: 'center'}); } catch (x) {} } }
 $('#simpan').onclick = function () {
   var k = {id: idKirim, divisi: $('#divisi').value, asal: S.asal, lokasi: $('#lokasi').value.trim(), map: $('#map').value.trim(), akurasi: S.akurasi,
-           barang: $('#barang').value.trim(), jenis: $('#jenis').value, masalah: $('#masalah').value.trim(), spek: $('#spek').value.trim(), urgensi: S.urgensi, foto: S.foto,
+           barang: $('#barang').value.trim(), jenis: $('#jenis').value, masalah: $('#masalah').value.trim(), spek: $('#spek').value.trim(), urgensi: S.urgensi, fotos: S.fotos,
            jalur: (S.ga && S.langsung === 'Ya') ? 'Langsung' : '', pengadaan: S.pengadaan};
   var kurang = [];
   if (!k.lokasi) kurang.push('Lokasi');
@@ -313,7 +327,7 @@ $('#simpan').onclick = function () {
   if (!k.masalah) kurang.push('Masalah / pekerjaan yang diminta');
   if (kurang.length) { fmsg('<div class="note warn">Belum diisi: ' + esc(kurang.join(', ')) + '.</div>'); return; }
   if (k.map && !/^https?:\/\//i.test(k.map)) { fmsg('<div class="note warn">Link Google Map harus diawali http.</div>'); return; }
-  if (!k.foto && !confirm('Laporan ini belum ada fotonya. Kirim tanpa foto?')) return;
+  if (!k.fotos.length && !confirm('Laporan ini belum ada fotonya. Kirim tanpa foto?')) return;
   var b = $('#simpan'); b.disabled = true; b.textContent = 'Mengirim…'; fmsg('');
   panggil('apiSimpan', S.nama, S.pin, k).then(function (d) {
     gambarDaftar(d.riwayat); kosongkan(); toast('Laporan terkirim.');
@@ -354,35 +368,14 @@ $('#p-bon').onchange = function () {
   $('#p-info').textContent = x ? ((x.lokasi ? 'Lokasi: ' + x.lokasi + ' · ' : '') + 'PIC: ' + (x.pic || '-') + ' · Tahap: ' + (x.tahap || '-') + (x.status ? ' · Status terakhir: ' + x.status : '')) : '';
 };
 $('#p-segar').onclick = muatPekerjaan;
-$('#p-btn').onclick = function () { $('#p-file').click(); };
-function hapusFotoP() { S.fotoP = ''; $('#p-prev').hidden = true; $('#p-prev').removeAttribute('src'); $('#p-hapus').hidden = true; $('#p-finfo').textContent = ''; $('#p-btn').textContent = 'Ambil foto progres'; $('#p-file').value = ''; }
-$('#p-hapus').onclick = hapusFotoP;
-$('#p-file').onchange = function () {
-  var f = this.files && this.files[0];
-  if (!f) return;
-  $('#p-finfo').textContent = 'Memproses foto…';
-  var url = URL.createObjectURL(f), img = new Image();
-  img.onload = function () {
-    var maks = 1280, w = img.naturalWidth, h = img.naturalHeight, k = Math.min(1, maks / Math.max(w, h));
-    var c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
-    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-    URL.revokeObjectURL(url);
-    try { S.fotoP = c.toDataURL('image/jpeg', 0.72); } catch (e) { S.fotoP = ''; }
-    if (!S.fotoP) { $('#p-finfo').textContent = 'Foto tidak bisa diproses. Coba lagi.'; return; }
-    $('#p-prev').src = S.fotoP; $('#p-prev').hidden = false; $('#p-hapus').hidden = false; $('#p-btn').textContent = 'Ganti foto';
-    $('#p-finfo').textContent = c.width + ' × ' + c.height + ', ' + Math.round(S.fotoP.length * 0.75 / 1024) + ' KB';
-  };
-  img.onerror = function () { URL.revokeObjectURL(url); $('#p-finfo').textContent = 'Foto tidak terbaca. Coba lagi.'; };
-  img.src = url;
-};
 $('#p-kirim').onclick = function () {
-  var k = {id: idProgres, bon: $('#p-bon').value, status: $('#p-status').value, catatan: $('#p-catatan').value.trim(), foto: S.fotoP};
+  var k = {id: idProgres, bon: $('#p-bon').value, status: $('#p-status').value, catatan: $('#p-catatan').value.trim(), fotos: S.fotosP};
   if (!k.bon || !k.status) { pmsg('<div class="note warn">Pilih pekerjaan dan statusnya dulu.</div>'); return; }
-  if (k.status === 'Selesai' && !k.foto) { pmsg('<div class="note warn">Untuk status Selesai, foto sesudah wajib ada.</div>'); return; }
-  if (!k.foto && !k.catatan) { pmsg('<div class="note warn">Isi catatan atau ambil foto supaya progresnya terlihat.</div>'); return; }
+  if (k.status === 'Selesai' && !k.fotos.length) { pmsg('<div class="note warn">Untuk status Selesai, foto sesudah wajib ada.</div>'); return; }
+  if (!k.fotos.length && !k.catatan) { pmsg('<div class="note warn">Isi catatan atau ambil foto supaya progresnya terlihat.</div>'); return; }
   var b = $('#p-kirim'); b.disabled = true; b.textContent = 'Mengirim…'; pmsg('');
   panggil('apiProgres', S.nama, S.pin, k).then(function () {
-    idProgres = idBaru(); $('#p-catatan').value = ''; hapusFotoP(); $('#p-bon').value = ''; $('#p-status').value = ''; $('#p-info').textContent = '';
+    idProgres = idBaru(); $('#p-catatan').value = ''; fotoProgres.kosong(); $('#p-bon').value = ''; $('#p-status').value = ''; $('#p-info').textContent = '';
     toast('Progres terkirim.');
     pmsg('<div class="note ok">Progres ' + esc(k.bon) + ' terkirim (' + esc(k.status) + '). Masuk ke Excel saat file Monitoring GA dibuka.</div>');
   }).catch(function (e) { pmsg('<div class="note bad">' + esc(pesanGalat(e)) + '<br>Progres belum terkirim. Isian masih ada; tekan Kirim lagi.</div>'); })
