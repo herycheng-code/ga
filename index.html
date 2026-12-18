@@ -90,6 +90,7 @@ textarea.in{min-height:84px;resize:vertical}
       <button data-v="baru" aria-selected="true">Lapor baru</button>
       <button data-v="saya" aria-selected="false">Laporan saya</button>
       <button data-v="progres" aria-selected="false" id="nav-progres" hidden>Progres</button>
+      <button data-v="ubah" aria-selected="false" id="nav-ubah" hidden>Ubah</button>
     </nav>
 
     <div id="t-baru">
@@ -160,6 +161,35 @@ textarea.in{min-height:84px;resize:vertical}
       </div>
     </div>
 
+    <div id="t-ubah" hidden>
+      <div class="card">
+        <h2>Ubah laporan yang sudah ada</h2>
+        <label class="f">Laporan <span class="req">*</span><select class="in" id="u-bon"></select></label>
+        <div class="muted" id="u-info"></div>
+        <div id="u-isian" hidden style="display:grid;gap:12px">
+          <label class="f">Lokasi<input class="in" id="u-lokasi" maxlength="200"></label>
+          <label class="f">Link Google Map<input class="in" id="u-map" inputmode="url" maxlength="500" placeholder="https://maps.app.goo.gl/…"></label>
+          <label class="f">Nama barang / instalasi<input class="in" id="u-barang" maxlength="200"></label>
+          <label class="f">Jenis pekerjaan<select class="in" id="u-jenis"></select></label>
+          <label class="f">Masalah / pekerjaan yang diminta <span class="req">*</span><textarea class="in" id="u-masalah" maxlength="1000"></textarea></label>
+          <label class="f">Spesifikasi (ukuran, merek, jumlah)<input class="in" id="u-spek" maxlength="500"></label>
+          <label class="f">Urgensi<select class="in" id="u-urgensi"></select></label>
+          <div class="foto">
+            <div class="muted" id="u-fotolama"></div>
+            <div class="thumbs" id="u-daftar"></div>
+            <div class="row">
+              <button class="btn sec" id="u-btn" type="button">Tambah foto</button>
+              <span class="muted" id="u-finfo"></span>
+            </div>
+            <input id="u-file" type="file" accept="image/*" capture="environment" hidden>
+          </div>
+        </div>
+        <div id="u-msg"></div>
+        <button class="btn" id="u-kirim" type="button" hidden>Simpan perubahan</button>
+        <button class="btn sec small" id="u-segar" type="button">Muat ulang daftar laporan</button>
+      </div>
+    </div>
+
     <div id="t-saya" hidden>
       <div class="row" style="margin-top:12px;justify-content:space-between">
         <span class="muted">15 laporan terakhir saya</span>
@@ -176,7 +206,7 @@ textarea.in{min-height:84px;resize:vertical}
 <div id="toast" role="status"></div>
 
 <script>
-var S = {nama: '', pin: '', fotos: [], akurasi: '', awal: null, asal: '', urgensi: '', ga: false, jalurList: [], langsung: 'Tidak', pengadaan: 'Tidak', fotosP: [], kerja: []};
+var S = {nama: '', pin: '', fotos: [], akurasi: '', awal: null, asal: '', urgensi: '', ga: false, jalurList: [], langsung: 'Tidak', pengadaan: 'Tidak', fotosP: [], kerja: [], fotosU: [], lapor: [], pilihU: null};
 var $ = function (s) { return document.querySelector(s); };
 var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; }); };
 var URL_API = 'https://script.google.com/macros/s/AKfycbySwU4Z5DPheo07BMXNRzEvKhlsweZB77XlyOIa13_RBS4gVRAnSYPtKMMvkwEIPv4/exec';
@@ -187,6 +217,8 @@ function panggil(fn) {
   else if (fn === 'apiRiwayat') k = {aksi: 'riwayat', nama: a[0], pin: a[1]};
   else if (fn === 'apiPekerjaan') k = {aksi: 'pekerjaan', nama: a[0], pin: a[1]};
   else if (fn === 'apiProgres') k = {aksi: 'progres', nama: a[0], pin: a[1], data: a[2]};
+  else if (fn === 'apiLaporan') k = {aksi: 'laporan', nama: a[0], pin: a[1]};
+  else if (fn === 'apiUbah') k = {aksi: 'ubah', nama: a[0], pin: a[1], data: a[2]};
   else k = {aksi: 'simpan', nama: a[0], pin: a[1], data: a[2]};
   return fetch(URL_API, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify(k), redirect: 'follow'})
     .then(function (r) { if (!r.ok) throw new Error('Server tidak menjawab (kode ' + r.status + '). Coba lagi.'); return r.json(); },
@@ -219,7 +251,7 @@ $('#l-ok').onclick = function () {
     $('#who').innerHTML = '<b>' + esc(d.nama) + '</b><br><a href="#" id="keluar">Keluar</a>';
     $('#keluar').onclick = function (ev) { ev.preventDefault(); location.reload(); };
     siapkanForm(d.divisi); gambarDaftar(d.riwayat);
-    $('#nav-progres').hidden = !S.ga; if (S.ga) muatPekerjaan();
+    $('#nav-progres').hidden = !S.ga; $('#nav-ubah').hidden = !S.ga; if (S.ga) { muatPekerjaan(); muatLaporan(); }
     $('#s-login').hidden = true; $('#s-app').hidden = false; $('#bar').hidden = false;
   }).catch(function (e) { $('#l-msg').innerHTML = '<div class="note bad">' + esc(pesanGalat(e)) + '</div>'; })
     .then(function () { b.disabled = false; b.textContent = 'Masuk'; });
@@ -294,7 +326,7 @@ function buatFoto(pre, simpan, labelAwal) {
   };
   return {kosong: function () { S[simpan] = []; gambar(); }};
 }
-var fotoLapor = buatFoto('f', 'fotos', 'Ambil foto'), fotoProgres = buatFoto('p', 'fotosP', 'Ambil foto progres');
+var fotoLapor = buatFoto('f', 'fotos', 'Ambil foto'), fotoProgres = buatFoto('p', 'fotosP', 'Ambil foto progres'), fotoUbah = buatFoto('u', 'fotosU', 'Tambah foto');
 
 // ---------- koordinat
 $('#g-btn').onclick = function () {
@@ -382,8 +414,54 @@ $('#p-kirim').onclick = function () {
     .then(function () { b.disabled = false; b.textContent = 'Kirim progres'; });
 };
 
+// ---------- ubah laporan yang sudah ada (khusus admin GA)
+var idUbah = idBaru();
+function umsg(h) { $('#u-msg').innerHTML = h; }
+function pilihan(el, daftar, nilai, kosong) {   // isi lama yang tidak ada di daftar tetap ditampilkan supaya tidak hilang
+  var a = daftar.slice(); if (nilai && a.indexOf(nilai) < 0) a.push(nilai);
+  el.innerHTML = '<option value="">' + kosong + '</option>' + a.map(function (x) { return '<option' + (x === nilai ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('');
+}
+function isiUbah(x) {
+  S.pilihU = x; fotoUbah.kosong(); idUbah = idBaru();
+  $('#u-isian').hidden = !x; $('#u-kirim').hidden = !x;
+  if (!x) { $('#u-info').textContent = ''; return; }
+  $('#u-info').textContent = 'Dilaporkan ' + (x.waktu || '-') + ' oleh ' + (x.pelapor || '-') + ' · Tahap: ' + (x.tahap || '-') + (x.tunggu ? ' · ada perubahan dari HP yang belum masuk Excel (isinya sudah tampil di bawah)' : '');
+  $('#u-lokasi').value = x.lokasi; $('#u-map').value = x.map; $('#u-barang').value = x.barang; $('#u-masalah').value = x.masalah; $('#u-spek').value = x.spek;
+  pilihan($('#u-jenis'), S.jenisU || [], x.jenis, '(kosong)'); pilihan($('#u-urgensi'), S.urgensiU || [], x.urgensi, '(kosong)');
+  $('#u-fotolama').textContent = x.foto ? 'Laporan ini sudah ada fotonya. Foto di bawah ini ditambahkan, foto lama tidak dihapus.' : 'Laporan ini belum ada fotonya.';
+}
+function muatLaporan(pilihLagi) {
+  $('#u-bon').innerHTML = '<option value="">Memuat…</option>'; isiUbah(null);
+  panggil('apiLaporan', S.nama, S.pin).then(function (d) {
+    S.lapor = d.laporan || []; S.jenisU = d.jenis || []; S.urgensiU = d.urgensi || [];
+    $('#u-bon').innerHTML = '<option value="">Pilih laporan</option>' + S.lapor.map(function (x) { return '<option value="' + esc(x.bon) + '">' + esc(x.bon + ' — ' + x.masalah.replace(/\s+/g, ' ').slice(0, 60)) + '</option>'; }).join('');
+    if (!S.lapor.length) $('#u-info').textContent = 'Daftar laporan masih kosong. Daftar ini dikirim dari Excel setiap file Monitoring GA dibuka.';
+    if (pilihLagi) { $('#u-bon').value = pilihLagi; $('#u-bon').onchange(); }
+  }).catch(function (e) { $('#u-bon').innerHTML = '<option value="">Gagal memuat</option>'; umsg('<div class="note bad">' + esc(pesanGalat(e)) + '</div>'); });
+}
+$('#u-bon').onchange = function () {
+  var b = this.value, x = null;
+  S.lapor.forEach(function (k) { if (k.bon === b) x = k; });
+  umsg(''); isiUbah(x);
+};
+$('#u-segar').onclick = function () { umsg(''); muatLaporan(); };
+$('#u-kirim').onclick = function () {
+  var x = S.pilihU; if (!x) return;
+  var k = {id: idUbah, bon: x.bon, lokasi: $('#u-lokasi').value.trim(), map: $('#u-map').value.trim(), barang: $('#u-barang').value.trim(), jenis: $('#u-jenis').value,
+           masalah: $('#u-masalah').value.trim(), spek: $('#u-spek').value.trim(), urgensi: $('#u-urgensi').value, fotos: S.fotosU};
+  if (!k.masalah) { umsg('<div class="note warn">Masalah / pekerjaan yang diminta tidak boleh kosong.</div>'); return; }
+  if (k.map && !/^https?:\/\//i.test(k.map)) { umsg('<div class="note warn">Link Google Map harus diawali http.</div>'); return; }
+  var b = $('#u-kirim'); b.disabled = true; b.textContent = 'Menyimpan…'; umsg('');
+  panggil('apiUbah', S.nama, S.pin, k).then(function () {
+    toast('Perubahan tersimpan.');
+    muatLaporan();
+    umsg('<div class="note ok">Perubahan ' + esc(k.bon) + ' tersimpan. Masuk ke Excel saat file Monitoring GA dibuka atau tombol TARIK LAPORAN HP ditekan.</div>');
+  }).catch(function (e) { umsg('<div class="note bad">' + esc(pesanGalat(e)) + '</div>'); })
+    .then(function () { b.disabled = false; b.textContent = 'Simpan perubahan'; });
+};
+
 function tab(v) {
-  ['baru', 'saya', 'progres'].forEach(function (x) { $('#t-' + x).hidden = x !== v; document.querySelector('nav [data-v="' + x + '"]').setAttribute('aria-selected', x === v); });
+  ['baru', 'saya', 'progres', 'ubah'].forEach(function (x) { $('#t-' + x).hidden = x !== v; document.querySelector('nav [data-v="' + x + '"]').setAttribute('aria-selected', x === v); });
   $('#bar').hidden = v !== 'baru';
 }
 Array.prototype.forEach.call(document.querySelectorAll('nav button'), function (b) { b.onclick = function () { tab(b.dataset.v); }; });
