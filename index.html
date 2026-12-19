@@ -174,6 +174,13 @@ textarea.in{min-height:84px;resize:vertical}
           <label class="f">Masalah / pekerjaan yang diminta <span class="req">*</span><textarea class="in" id="u-masalah" maxlength="1000"></textarea></label>
           <label class="f">Spesifikasi (ukuran, merek, jumlah)<input class="in" id="u-spek" maxlength="500"></label>
           <label class="f">Urgensi<select class="in" id="u-urgensi"></select></label>
+          <label class="f" id="u-jalur-kotak">Langsung dikerjakan tanpa estimasi?
+            <div class="seg" id="u-langsung"></div>
+          </label>
+          <label class="f" id="u-pengadaan-kotak" hidden>Perlu pengadaan bahan?
+            <div class="seg" id="u-pengadaan"></div>
+          </label>
+          <div class="muted" id="u-jalurinfo"></div>
           <div class="foto">
             <div class="muted" id="u-fotolama"></div>
             <div class="thumbs" id="u-daftar"></div>
@@ -428,6 +435,19 @@ function isiUbah(x) {
   $('#u-info').textContent = 'Dilaporkan ' + (x.waktu || '-') + ' oleh ' + (x.pelapor || '-') + ' · Tahap: ' + (x.tahap || '-') + (x.tunggu ? ' · ada perubahan dari HP yang belum masuk Excel (isinya sudah tampil di bawah)' : '');
   $('#u-lokasi').value = x.lokasi; $('#u-map').value = x.map; $('#u-barang').value = x.barang; $('#u-masalah').value = x.masalah; $('#u-spek').value = x.spek;
   pilihan($('#u-jenis'), S.jenisU || [], x.jenis, '(kosong)'); pilihan($('#u-urgensi'), S.urgensiU || [], x.urgensi, '(kosong)');
+  var adaJalur = !!x.jalur;
+  $('#u-jalur-kotak').hidden = !adaJalur;
+  $('#u-jalurinfo').textContent = adaJalur ? '' : 'Pilihan "Langsung dikerjakan" belum bisa diubah dari sini; akan muncul setelah file Monitoring GA dibuka lagi di komputer.';
+  S.uLangsung = 'Tidak'; S.uPengadaan = 'Tidak';
+  if (adaJalur) {
+    segmen($('#u-langsung'), ['Tidak', 'Ya'], x.jalur === 'Langsung' ? 'Ya' : 'Tidak', 'uLangsung');
+    segmen($('#u-pengadaan'), ['Tidak', 'Ya'], (x.jalur === 'Langsung' && x.pengadaan === 'Ya') ? 'Ya' : 'Tidak', 'uPengadaan');
+    Array.prototype.forEach.call($('#u-langsung').querySelectorAll('button'), function (b) { b.addEventListener('click', function () {
+      $('#u-pengadaan-kotak').hidden = S.uLangsung !== 'Ya';
+      if (S.uLangsung !== 'Ya') segmen($('#u-pengadaan'), ['Tidak', 'Ya'], 'Tidak', 'uPengadaan');
+    }); });
+  }
+  $('#u-pengadaan-kotak').hidden = !(adaJalur && S.uLangsung === 'Ya');
   $('#u-fotolama').textContent = x.foto ? 'Laporan ini sudah ada fotonya. Foto di bawah ini ditambahkan, foto lama tidak dihapus.' : 'Laporan ini belum ada fotonya.';
 }
 function muatLaporan(pilihLagi) {
@@ -449,6 +469,7 @@ $('#u-kirim').onclick = function () {
   var x = S.pilihU; if (!x) return;
   var k = {id: idUbah, bon: x.bon, lokasi: $('#u-lokasi').value.trim(), map: $('#u-map').value.trim(), barang: $('#u-barang').value.trim(), jenis: $('#u-jenis').value,
            masalah: $('#u-masalah').value.trim(), spek: $('#u-spek').value.trim(), urgensi: $('#u-urgensi').value, fotos: S.fotosU};
+  if (x.jalur) { k.jalur = S.uLangsung === 'Ya' ? 'Langsung' : 'Tidak'; k.pengadaan = S.uLangsung === 'Ya' ? S.uPengadaan : 'Tidak'; }
   if (!k.masalah) { umsg('<div class="note warn">Masalah / pekerjaan yang diminta tidak boleh kosong.</div>'); return; }
   if (k.map && !/^https?:\/\//i.test(k.map)) { umsg('<div class="note warn">Link Google Map harus diawali http.</div>'); return; }
   var b = $('#u-kirim'); b.disabled = true; b.textContent = 'Menyimpan…'; umsg('');
