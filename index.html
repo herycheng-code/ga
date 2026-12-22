@@ -61,6 +61,21 @@ textarea.in{min-height:84px;resize:vertical}
 .item .top{display:flex;justify-content:space-between;gap:8px;align-items:center}
 .pill{font-size:12px;font-weight:700;padding:2px 8px;border-radius:8px;background:var(--warn-bg);color:var(--warn);white-space:nowrap}
 .pill.DIAMBIL{background:var(--ok-bg);color:var(--ok)}
+.item.klik{cursor:pointer}
+.item.tunggu{border-left-color:var(--warn)} .item.jalan{border-left-color:var(--ok)} .item.batal{border-left-color:var(--line);opacity:.7}
+.pill.jalan{background:var(--ok-bg);color:var(--ok)} .pill.batal{background:var(--soft);color:var(--muted)}
+#detail{position:fixed;inset:0;background:rgba(15,22,38,.55);z-index:8;overflow:auto;padding:12px 12px calc(20px + env(safe-area-inset-bottom))}
+#detail .lembar{max-width:620px;margin:0 auto;background:var(--panel);border-radius:14px;padding:14px;display:grid;gap:12px}
+#detail .kepala{display:flex;justify-content:space-between;align-items:center;gap:8px;position:sticky;top:-12px;background:var(--panel);padding:4px 0;z-index:1}
+#detail h2{font-size:19px}
+#detail dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:15px}
+#detail dt{color:var(--muted);font-size:13px;font-weight:600;padding-top:2px}
+#detail dd{margin:0;word-break:break-word;white-space:pre-wrap}
+#d-foto{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#d-foto img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;border:1px solid var(--line);background:#000;display:block;cursor:zoom-in}
+#besar{position:fixed;inset:0;background:#000;z-index:10;display:flex;align-items:center;justify-content:center}
+#besar img{max-width:100%;max-height:100%;object-fit:contain}
+#besar button{position:absolute;top:calc(10px + env(safe-area-inset-top));right:10px}
 #toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:#172033;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9;max-width:90%}
 #toast.on{opacity:1}
 </style>
@@ -199,7 +214,7 @@ textarea.in{min-height:84px;resize:vertical}
 
     <div id="t-saya" hidden>
       <div class="row" style="margin-top:12px;justify-content:space-between">
-        <span class="muted">15 laporan terakhir saya</span>
+        <span class="muted" id="saya-judul">15 laporan terakhir saya</span>
         <button class="btn sec small" id="segar" type="button">Segarkan</button>
       </div>
       <div id="daftar"></div>
@@ -210,6 +225,17 @@ textarea.in{min-height:84px;resize:vertical}
 <div class="save" id="bar" hidden>
   <div class="in2"><button class="btn" id="simpan">Kirim laporan</button></div>
 </div>
+<div id="detail" hidden role="dialog" aria-modal="true" aria-labelledby="d-judul">
+  <div class="lembar">
+    <div class="kepala"><h2 id="d-judul"></h2><button class="btn sec small" id="d-tutup" type="button">Tutup</button></div>
+    <div><span class="pill" id="d-pill"></span></div>
+    <dl id="d-isi"></dl>
+    <div class="muted" id="d-fotoinfo"></div>
+    <div id="d-foto"></div>
+    <div id="d-aksi" style="display:grid;gap:8px"></div>
+  </div>
+</div>
+<div id="besar" hidden><img alt="Foto laporan diperbesar"><button class="btn sec small" type="button" id="besar-tutup">Tutup</button></div>
 <div id="toast" role="status"></div>
 
 <script>
@@ -222,6 +248,7 @@ function panggil(fn) {
   if (fn === 'apiAwal') k = {aksi: 'awal'};
   else if (fn === 'apiMasuk') k = {aksi: 'masuk', nama: a[0], pin: a[1]};
   else if (fn === 'apiRiwayat') k = {aksi: 'riwayat', nama: a[0], pin: a[1]};
+  else if (fn === 'apiFoto') k = {aksi: 'foto', nama: a[0], pin: a[1], kunci: a[2]};
   else if (fn === 'apiPekerjaan') k = {aksi: 'pekerjaan', nama: a[0], pin: a[1]};
   else if (fn === 'apiProgres') k = {aksi: 'progres', nama: a[0], pin: a[1], data: a[2]};
   else if (fn === 'apiLaporan') k = {aksi: 'laporan', nama: a[0], pin: a[1]};
@@ -378,16 +405,75 @@ $('#simpan').onclick = function () {
 
 // ---------- laporan saya
 function gambarDaftar(r) {
-  r = r || [];
-  $('#daftar').innerHTML = r.length ? r.map(function (x) {
-    var st = x.status === 'DIAMBIL' ? 'Sudah masuk Excel' : x.status === 'BATAL' ? 'Batal' : 'Menunggu ditarik';
-    return '<div class="item ' + esc(x.status) + '"><div class="top"><b>' + esc(x.nobon || 'Belum ada No. Bon') + '</b><span class="pill ' + esc(x.status) + '">' + st + '</span></div>' +
-      '<div>' + esc(x.masalah) + '</div><div class="muted">' + esc(x.waktu) + ' · ' + esc(x.lokasi) + (x.foto ? ' · ada foto' : ' · tanpa foto') + (x.map ? ' · <a target="_blank" rel="noopener" href="' + esc(x.map) + '">peta</a>' : '') + '</div></div>';
-  }).join('') : '<div class="card"><span class="muted">Belum ada laporan.</span></div>';
+  r = r || []; S.riwayat = r;
+  $('#saya-judul').textContent = S.ga ? 'Laporan yang belum dikerjakan (' + r.length + ')' : '15 laporan terakhir saya';
+  $('#daftar').innerHTML = r.length ? r.map(function (x, i) {
+    var baru = x.label !== undefined;                       // server lama tidak mengirim label
+    var st = baru ? x.label : (x.status === 'DIAMBIL' ? 'Sudah masuk Excel' : x.status === 'BATAL' ? 'Batal' : 'Menunggu ditarik');
+    var kls = baru ? (x.warna || 'tunggu') : x.status;
+    var ket = baru ? [x.w, x.umur, x.pelapor && S.ga ? 'oleh ' + x.pelapor : '', x.lokasi].filter(function (t) { return t; }).map(esc).join(' · ') : esc(x.waktu) + ' · ' + esc(x.lokasi);
+    return '<div class="item klik ' + esc(kls) + '" data-i="' + i + '" role="button" tabindex="0" aria-label="Lihat detail ' + esc(x.nobon || 'laporan') + '"><div class="top"><b>' + esc(x.nobon || 'Belum ada No. Bon') + '</b><span class="pill ' + esc(kls) + '">' + esc(st) + '</span></div>' +
+      '<div>' + esc(x.masalah) + '</div><div class="muted">' + ket + (x.foto ? ' · ada foto' : ' · tanpa foto') + (x.map ? ' · <a target="_blank" rel="noopener" href="' + esc(x.map) + '">peta</a>' : '') + '</div></div>';
+  }).join('') : '<div class="card"><span class="muted">' + (S.ga ? 'Tidak ada laporan yang menunggu. Semua sudah masuk Progres atau selesai.' : 'Belum ada laporan.') + '</span></div>';
 }
+// ---------- detail laporan (ketuk kartu)
+var detailKe = 0;
+function bukaDetail(x) {
+  if (!x) return;
+  var no = ++detailKe, baris = [['Waktu lapor', [x.w || x.waktu, x.umur].filter(function (t) { return t; }).join(' · ')], ['Pelapor', x.pelapor], ['Lokasi', x.lokasi], ['Nama barang', x.barang],
+    ['Jenis pekerjaan', x.jenis], ['Masalah', x.masalah], ['Spesifikasi', x.spek], ['Urgensi', x.urgensi], ['Tahap', x.tahap || (x.nobon ? '' : 'Belum masuk Excel')],
+    ['Jalur', x.jalur === 'Langsung' ? 'Langsung dikerjakan' : (x.jalur === 'Tidak' ? 'Belum dipilih / bukan Langsung' : x.jalur)]];
+  $('#d-judul').textContent = x.nobon || 'Belum ada No. Bon';
+  var p = $('#d-pill'); p.textContent = x.label || ''; p.className = 'pill ' + (x.warna || 'tunggu'); p.hidden = !x.label;
+  $('#d-isi').innerHTML = baris.map(function (b) { return '<dt>' + b[0] + '</dt><dd>' + (b[1] ? esc(b[1]) : '<span class="muted">-</span>') + '</dd>'; }).join('') +
+    (x.map ? '<dt>Peta</dt><dd><a target="_blank" rel="noopener" href="' + esc(x.map) + '">Buka di Google Maps</a></dd>' : '') +
+    (x.tunggu ? '<dt>Catatan</dt><dd>Ada perubahan dari HP yang belum masuk Excel (isinya sudah tampil di sini).</dd>' : '');
+  $('#d-foto').innerHTML = ''; $('#d-fotoinfo').textContent = x.foto ? 'Memuat foto…' : 'Laporan ini tanpa foto.';
+  var aksi = $('#d-aksi'); aksi.innerHTML = '';
+  var bisaUbah = S.ga && x.nobon && (S.lapor || []).some(function (k) { return k.bon === x.nobon; });
+  if (bisaUbah) {
+    aksi.innerHTML = (x.jalur !== 'Langsung' ? '<button class="btn" type="button" id="d-langsung">Kerjakan langsung</button>' : '') + '<button class="btn sec" type="button" id="d-ubah">Ubah laporan ini</button>';
+    $('#d-ubah').onclick = function () { tutupDetail(); keUbah(x.nobon, false); };
+    if ($('#d-langsung')) $('#d-langsung').onclick = function () { tutupDetail(); keUbah(x.nobon, true); };
+  } else if (S.ga && x.nobon) aksi.innerHTML = '<div class="muted">Laporan ini belum ada di daftar tab Ubah. Tekan "Muat ulang daftar laporan" di tab Ubah, atau buka dulu file Monitoring GA di komputer.</div>';
+  $('#detail').hidden = false; document.body.style.overflow = 'hidden'; $('#detail').scrollTop = 0; $('#d-tutup').focus();
+  if (!x.foto) return;
+  panggil('apiFoto', S.nama, S.pin, x.nobon || x.id).then(function (d) {
+    if (no !== detailKe) return;
+    var f = d.foto || [];
+    $('#d-foto').innerHTML = f.map(function (u, i) { return '<img src="' + u + '" alt="Foto ' + (i + 1) + ' laporan ' + esc(x.nobon || '') + '" data-i="' + i + '">'; }).join('');
+    Array.prototype.forEach.call($('#d-foto').querySelectorAll('img'), function (im) { im.onclick = function () { $('#besar img').src = im.src; $('#besar').hidden = false; }; });
+    $('#d-fotoinfo').textContent = f.length ? f.length + ' foto. Ketuk foto untuk memperbesar.' + (d.gagal ? ' ' + d.gagal + ' foto lain tidak terbaca.' : '') + (d.lebih ? ' ' + d.lebih + ' foto lain tidak ditampilkan.' : '')
+      : 'Foto laporan ini tidak tersimpan di server HP (laporan diketik di Excel, atau fotonya sudah dipindahkan). Lihat fotonya di file Monitoring GA.';
+  }).catch(function (e) { if (no === detailKe) $('#d-fotoinfo').textContent = 'Foto gagal dimuat di langkah mengambil foto dari server: ' + pesanGalat(e); });
+}
+function tutupDetail() { detailKe++; $('#detail').hidden = true; $('#besar').hidden = true; document.body.style.overflow = ''; $('#d-foto').innerHTML = ''; }
+function keUbah(bon, langsung) {
+  tab('ubah'); umsg('');
+  $('#u-bon').value = bon; $('#u-bon').onchange();
+  if (langsung) {
+    var ya = $('#u-langsung').querySelector('button[data-x="Ya"]');
+    if (!$('#u-jalur-kotak').hidden && ya) { ya.click(); umsg('<div class="note info">"Langsung dikerjakan" sudah dipilih Ya. Jawab "Perlu pengadaan bahan?", lalu tekan Simpan perubahan. Setelah itu laporan pindah ke tab Progres.</div>'); }
+    else umsg('<div class="note warn">Laporan ini belum bisa ditandai Langsung dari HP. Buka dulu file Monitoring GA di komputer, lalu coba lagi.</div>');
+  }
+  window.scrollTo(0, 0);
+}
+$('#daftar').addEventListener('click', function (ev) {
+  if (ev.target.closest('a')) return;
+  var k = ev.target.closest('.item.klik'); if (k) bukaDetail((S.riwayat || [])[+k.dataset.i]);
+});
+$('#daftar').addEventListener('keydown', function (ev) {
+  if (ev.key !== 'Enter' && ev.key !== ' ') return;
+  var k = ev.target.closest('.item.klik'); if (k && ev.target === k) { ev.preventDefault(); bukaDetail((S.riwayat || [])[+k.dataset.i]); }
+});
+$('#d-tutup').onclick = tutupDetail;
+$('#detail').addEventListener('click', function (ev) { if (ev.target === $('#detail')) tutupDetail(); });
+$('#besar').onclick = function () { $('#besar').hidden = true; };
+document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') { if (!$('#besar').hidden) $('#besar').hidden = true; else if (!$('#detail').hidden) tutupDetail(); } });
+function segarkanSaya() { return panggil('apiRiwayat', S.nama, S.pin).then(gambarDaftar); }
 $('#segar').onclick = function () {
   var b = $('#segar'); b.disabled = true;
-  panggil('apiRiwayat', S.nama, S.pin).then(gambarDaftar).catch(function (e) { toast(pesanGalat(e)); }).then(function () { b.disabled = false; });
+  segarkanSaya().catch(function (e) { toast(pesanGalat(e)); }).then(function () { b.disabled = false; });
 };
 // ---------- progres pekerjaan (khusus admin GA)
 var idProgres = idBaru();
@@ -475,7 +561,7 @@ $('#u-kirim').onclick = function () {
   var b = $('#u-kirim'); b.disabled = true; b.textContent = 'Menyimpan…'; umsg('');
   panggil('apiUbah', S.nama, S.pin, k).then(function () {
     toast('Perubahan tersimpan.');
-    muatLaporan();
+    muatLaporan(); muatPekerjaan(); segarkanSaya().catch(function () {});
     umsg('<div class="note ok">Perubahan ' + esc(k.bon) + ' tersimpan. Masuk ke Excel saat file Monitoring GA dibuka atau tombol TARIK LAPORAN HP ditekan.</div>');
   }).catch(function (e) { umsg('<div class="note bad">' + esc(pesanGalat(e)) + '</div>'); })
     .then(function () { b.disabled = false; b.textContent = 'Simpan perubahan'; });
