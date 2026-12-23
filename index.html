@@ -64,6 +64,11 @@ textarea.in{min-height:84px;resize:vertical}
 .item.klik{cursor:pointer}
 .item.tunggu{border-left-color:var(--warn)} .item.jalan{border-left-color:var(--ok)} .item.batal{border-left-color:var(--line);opacity:.7}
 .pill.jalan{background:var(--ok-bg);color:var(--ok)} .pill.batal{background:var(--soft);color:var(--muted)}
+/* warna menurut urgensi (v1.2): garis kiri dan latar kartu; arti warna juga ditulis di label supaya tidak bergantung pada warna saja */
+.item.u-darurat{border-left-color:var(--bad);background:#fff6f5} .item.u-penting{border-left-color:#d98a00;background:#fffaf0} .item.u-biasa{border-left-color:#8a96ad}
+.pill.u-darurat{background:var(--bad);color:#fff} .pill.u-penting{background:var(--warn-bg);color:var(--warn)} .pill.u-biasa{background:var(--soft);color:var(--muted)}
+.item .pills{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.legenda{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;font-size:12px;color:var(--muted);align-items:center}
 #detail{position:fixed;inset:0;background:rgba(15,22,38,.55);z-index:8;overflow:auto;padding:12px 12px calc(20px + env(safe-area-inset-bottom))}
 #detail .lembar{max-width:620px;margin:0 auto;background:var(--panel);border-radius:14px;padding:14px;display:grid;gap:12px}
 #detail .kepala{display:flex;justify-content:space-between;align-items:center;gap:8px;position:sticky;top:-12px;background:var(--panel);padding:4px 0;z-index:1}
@@ -217,6 +222,7 @@ textarea.in{min-height:84px;resize:vertical}
         <span class="muted" id="saya-judul">15 laporan terakhir saya</span>
         <button class="btn sec small" id="segar" type="button">Segarkan</button>
       </div>
+      <div class="legenda" id="legenda" hidden>Warna kartu: <span class="pill u-darurat">Darurat</span><span class="pill u-penting">Penting</span><span class="pill u-biasa">Biasa</span></div>
       <div id="daftar"></div>
     </div>
   </section>
@@ -407,12 +413,14 @@ $('#simpan').onclick = function () {
 function gambarDaftar(r) {
   r = r || []; S.riwayat = r;
   $('#saya-judul').textContent = S.ga ? 'Laporan yang belum dikerjakan (' + r.length + ')' : '15 laporan terakhir saya';
+  $('#legenda').hidden = !r.some(function (x) { return x.urgensi; });
   $('#daftar').innerHTML = r.length ? r.map(function (x, i) {
     var baru = x.label !== undefined;                       // server lama tidak mengirim label
     var st = baru ? x.label : (x.status === 'DIAMBIL' ? 'Sudah masuk Excel' : x.status === 'BATAL' ? 'Batal' : 'Menunggu ditarik');
     var kls = baru ? (x.warna || 'tunggu') : x.status;
+    var ug = String(x.urgensi || '').toLowerCase(), uk = ug === 'darurat' ? 'u-darurat' : ug === 'penting' ? 'u-penting' : ug ? 'u-biasa' : '';
     var ket = baru ? [x.w, x.umur, x.pelapor && S.ga ? 'oleh ' + x.pelapor : '', x.lokasi].filter(function (t) { return t; }).map(esc).join(' · ') : esc(x.waktu) + ' · ' + esc(x.lokasi);
-    return '<div class="item klik ' + esc(kls) + '" data-i="' + i + '" role="button" tabindex="0" aria-label="Lihat detail ' + esc(x.nobon || 'laporan') + '"><div class="top"><b>' + esc(x.nobon || 'Belum ada No. Bon') + '</b><span class="pill ' + esc(kls) + '">' + esc(st) + '</span></div>' +
+    return '<div class="item klik ' + esc(kls) + ' ' + uk + '" data-i="' + i + '" role="button" tabindex="0" aria-label="Lihat detail ' + esc(x.nobon || 'laporan') + '"><div class="top"><b>' + esc(x.nobon || 'Belum ada No. Bon') + '</b><span class="pills">' + (uk ? '<span class="pill ' + uk + '">' + esc(x.urgensi) + '</span>' : '') + '<span class="pill ' + esc(kls) + '">' + esc(st) + '</span></span></div>' +
       '<div>' + esc(x.masalah) + '</div><div class="muted">' + ket + (x.foto ? ' · ada foto' : ' · tanpa foto') + (x.map ? ' · <a target="_blank" rel="noopener" href="' + esc(x.map) + '">peta</a>' : '') + '</div></div>';
   }).join('') : '<div class="card"><span class="muted">' + (S.ga ? 'Tidak ada laporan yang menunggu. Semua sudah masuk Progres atau selesai.' : 'Belum ada laporan.') + '</span></div>';
 }
@@ -425,6 +433,7 @@ function bukaDetail(x) {
     ['Jalur', x.jalur === 'Langsung' ? 'Langsung dikerjakan' : (x.jalur === 'Tidak' ? 'Belum dipilih / bukan Langsung' : x.jalur)]];
   $('#d-judul').textContent = x.nobon || 'Belum ada No. Bon';
   var p = $('#d-pill'); p.textContent = x.label || ''; p.className = 'pill ' + (x.warna || 'tunggu'); p.hidden = !x.label;
+  var ugD = String(x.urgensi || '').toLowerCase(); $('#detail .lembar').style.borderTop = '6px solid ' + (ugD === 'darurat' ? 'var(--bad)' : ugD === 'penting' ? '#d98a00' : '#8a96ad');
   $('#d-isi').innerHTML = baris.map(function (b) { return '<dt>' + b[0] + '</dt><dd>' + (b[1] ? esc(b[1]) : '<span class="muted">-</span>') + '</dd>'; }).join('') +
     (x.map ? '<dt>Peta</dt><dd><a target="_blank" rel="noopener" href="' + esc(x.map) + '">Buka di Google Maps</a></dd>' : '') +
     (x.tunggu ? '<dt>Catatan</dt><dd>Ada perubahan dari HP yang belum masuk Excel (isinya sudah tampil di sini).</dd>' : '');
