@@ -48,7 +48,7 @@ textarea.in{min-height:84px;resize:vertical}
 .seg button.darurat[aria-pressed="true"]{background:var(--bad);border-color:var(--bad)}
 .foto{display:grid;gap:8px}
 .foto img{width:100%;max-height:260px;object-fit:contain;border-radius:10px;border:1px solid var(--line);background:#000}
-.thumbs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.thumbs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .thumbs:empty{display:none}
 .thumb{position:relative}
 .foto .thumb img{width:100%;max-height:none;aspect-ratio:1;object-fit:cover;border-radius:8px;border:1px solid var(--line);background:#000;display:block}
@@ -64,20 +64,22 @@ textarea.in{min-height:84px;resize:vertical}
 .item.klik{cursor:pointer}
 .item.tunggu{border-left-color:var(--warn)} .item.jalan{border-left-color:var(--ok)} .item.batal{border-left-color:var(--line);opacity:.7}
 .pill.jalan{background:var(--ok-bg);color:var(--ok)} .pill.batal{background:var(--soft);color:var(--muted)}
+/* v1.4: tidak boleh ada isi yang lebih lebar dari layar (di iPhone halaman jadi mengecil) */
+.wrap{overflow-x:clip} .card,.item,label.f,label.f>*,.foto,.thumbs,.thumb{min-width:0} .item{overflow-wrap:anywhere} select.in{max-width:100%;text-overflow:ellipsis}
 /* warna menurut urgensi (v1.2): garis kiri dan latar kartu; arti warna juga ditulis di label supaya tidak bergantung pada warna saja */
 .item.u-darurat{border-color:var(--bad);border-left-color:#7d1610;background:var(--bad);color:#fff} .item.u-darurat .muted{color:#ffe3e0} .item.u-darurat a{color:#fff;text-decoration:underline} .item.u-darurat .pill{background:#fff;color:var(--bad)} .item.u-darurat .pill.u-darurat{background:#7d1610;color:#fff} .item.u-penting{border-left-color:#d98a00;background:#fffaf0} .item.u-biasa{border-left-color:#8a96ad}
 .pill.u-darurat{background:var(--bad);color:#fff} .pill.u-penting{background:var(--warn-bg);color:var(--warn)} .pill.u-biasa{background:var(--soft);color:var(--muted)}
 .item .pills{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .legenda{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;font-size:12px;color:var(--muted);align-items:center}
-#detail{position:fixed;inset:0;background:rgba(15,22,38,.55);z-index:8;overflow:auto;padding:12px 12px calc(20px + env(safe-area-inset-bottom))}
-#detail .lembar{max-width:620px;margin:0 auto;background:var(--panel);border-radius:14px;padding:14px;display:grid;gap:12px}
+#detail{overflow-x:hidden;position:fixed;inset:0;background:rgba(15,22,38,.55);z-index:8;overflow:auto;padding:12px 12px calc(20px + env(safe-area-inset-bottom))}
+#detail .lembar{min-width:0;overflow-x:clip;max-width:620px;margin:0 auto;background:var(--panel);border-radius:14px;padding:14px;display:grid;gap:12px}
 #detail .kepala{display:flex;justify-content:space-between;align-items:center;gap:8px;position:sticky;top:-12px;background:var(--panel);padding:4px 0;z-index:1}
 #detail h2{font-size:19px}
-#detail dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:15px}
+#detail dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 12px;font-size:15px}
 #detail dt{color:var(--muted);font-size:13px;font-weight:600;padding-top:2px}
-#detail dd{margin:0;word-break:break-word;white-space:pre-wrap}
-#d-foto{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-#d-foto img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;border:1px solid var(--line);background:#000;display:block;cursor:zoom-in}
+#detail dd{margin:0;min-width:0;overflow-wrap:anywhere;word-break:break-word;white-space:pre-wrap}
+#d-foto{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;min-width:0}
+#d-foto img{width:100%;min-width:0;max-width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;border:1px solid var(--line);background:#000;display:block;cursor:zoom-in}
 #besar{position:fixed;inset:0;background:#000;z-index:10;display:flex;align-items:center;justify-content:center}
 #besar img{max-width:100%;max-height:100%;object-fit:contain}
 #besar button{position:absolute;top:calc(10px + env(safe-area-inset-top));right:10px}
