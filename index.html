@@ -70,6 +70,7 @@ textarea.in{min-height:84px;resize:vertical}
 .item.u-darurat{border-color:var(--bad);border-left-color:#7d1610;background:var(--bad);color:#fff} .item.u-darurat .muted{color:#ffe3e0} .item.u-darurat a{color:#fff;text-decoration:underline} .item.u-darurat .pill{background:#fff;color:var(--bad)} .item.u-darurat .pill.u-darurat{background:#7d1610;color:#fff} .item.u-penting{border-left-color:#d98a00;background:#fffaf0} .item.u-biasa{border-left-color:#8a96ad}
 .pill.u-darurat{background:var(--bad);color:#fff} .pill.u-penting{background:var(--warn-bg);color:var(--warn)} .pill.u-biasa{background:var(--soft);color:var(--muted)}
 .item .pills{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.subjudul{margin:16px 0 6px;font-size:14px;font-weight:700;color:var(--ink)}
 .legenda{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;font-size:12px;color:var(--muted);align-items:center}
 #detail{overflow-x:hidden;position:fixed;inset:0;background:rgba(15,22,38,.55);z-index:8;overflow:auto;padding:12px 12px calc(20px + env(safe-area-inset-bottom))}
 #detail .lembar{min-width:0;overflow-x:clip;max-width:620px;margin:0 auto;background:var(--panel);border-radius:14px;padding:14px;display:grid;gap:12px}
@@ -414,9 +415,11 @@ $('#simpan').onclick = function () {
 // ---------- laporan saya
 function gambarDaftar(r) {
   r = r || []; S.riwayat = r;
-  $('#saya-judul').textContent = S.ga ? 'Laporan yang belum dikerjakan (' + r.length + ')' : '15 laporan terakhir saya';
+  var adaGrup = S.ga && r.some(function (x) { return x.grup === 'baru'; });      // server v1.2
+  var nLama = r.filter(function (x) { return x.grup !== 'baru'; }).length;
+  $('#saya-judul').textContent = S.ga ? (adaGrup ? 'Laporan terbaru dan yang belum dikerjakan' : 'Laporan yang belum dikerjakan (' + r.length + ')') : '15 laporan terakhir saya';
   $('#legenda').hidden = !r.some(function (x) { return x.urgensi; });
-  $('#daftar').innerHTML = r.length ? r.map(function (x, i) {
+  function kartu(x, i) {
     var baru = x.label !== undefined;                       // server lama tidak mengirim label
     var st = baru ? x.label : (x.status === 'DIAMBIL' ? 'Sudah masuk Excel' : x.status === 'BATAL' ? 'Batal' : 'Menunggu ditarik');
     var kls = baru ? (x.warna || 'tunggu') : x.status;
@@ -424,7 +427,18 @@ function gambarDaftar(r) {
     var ket = baru ? [x.w, x.umur, x.pelapor && S.ga ? 'oleh ' + x.pelapor : '', x.lokasi].filter(function (t) { return t; }).map(esc).join(' · ') : esc(x.waktu) + ' · ' + esc(x.lokasi);
     return '<div class="item klik ' + esc(kls) + ' ' + uk + '" data-i="' + i + '" role="button" tabindex="0" aria-label="Lihat detail ' + esc(x.nobon || 'laporan') + '"><div class="top"><b>' + esc(x.nobon || 'Belum ada No. Bon') + '</b><span class="pills">' + (uk ? '<span class="pill ' + uk + '">' + esc(x.urgensi) + '</span>' : '') + '<span class="pill ' + esc(kls) + '">' + esc(st) + '</span></span></div>' +
       '<div>' + esc(x.masalah) + '</div><div class="muted">' + ket + (x.foto ? ' · ada foto' : ' · tanpa foto') + (x.map ? ' · <a target="_blank" rel="noopener" href="' + esc(x.map) + '">peta</a>' : '') + '</div></div>';
-  }).join('') : '<div class="card"><span class="muted">' + (S.ga ? 'Tidak ada laporan yang menunggu. Semua sudah masuk Progres atau selesai.' : 'Belum ada laporan.') + '</span></div>';
+  }
+  function bagian(judul, grupBaru, kosong) {
+    var isi = r.map(function (x, i) { return (x.grup === 'baru') === grupBaru ? kartu(x, i) : ''; }).join('');
+    var n = grupBaru ? r.length - nLama : nLama;
+    return '<h3 class="subjudul">' + judul + ' (' + n + ')</h3>' + (isi || '<div class="card"><span class="muted">' + kosong + '</span></div>');
+  }
+  if (adaGrup || (S.ga && r.length && r[0].grup !== undefined)) {
+    $('#daftar').innerHTML = bagian('Laporan terbaru, 7 hari terakhir', true, 'Tidak ada laporan baru dalam 7 hari terakhir.') +
+      bagian('Belum dikerjakan', false, 'Tidak ada laporan yang menunggu. Semua sudah masuk Progres atau selesai.');
+    return;
+  }
+  $('#daftar').innerHTML = r.length ? r.map(kartu).join('') : '<div class="card"><span class="muted">' + (S.ga ? 'Tidak ada laporan yang menunggu. Semua sudah masuk Progres atau selesai.' : 'Belum ada laporan.') + '</span></div>';
 }
 // ---------- detail laporan (ketuk kartu)
 var detailKe = 0;
