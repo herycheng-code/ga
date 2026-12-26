@@ -434,7 +434,7 @@ function kartu(x, i) {
     '<div>' + esc(x.masalah) + '</div><div class="muted">' + ket + (x.selesaiW ? ' · selesai ' + esc(x.selesaiW) : '') + (x.foto ? ' · ada foto' : ' · tanpa foto') + (x.map ? ' · <a target="_blank" rel="noopener" href="' + esc(x.map) + '">peta</a>' : '') + '</div></div>';
 }
 function gambarDaftar(r) {
-  r = r || []; S.riwayat = r;
+  r = (r || []).filter(function (x) { return x.grup !== 'baru'; }); S.riwayat = r;      // v1.7: bagian "Laporan terbaru 7 hari" dibuang (sudah ada tab Selesai)
   var adaGrup = S.ga && r.some(function (x) { return x.grup === 'baru'; });      // server v1.2
   var nLama = r.filter(function (x) { return x.grup !== 'baru'; }).length;
   $('#saya-judul').textContent = S.ga ? (adaGrup ? 'Laporan terbaru dan yang belum dikerjakan' : 'Laporan yang belum dikerjakan (' + r.length + ')') : '15 laporan terakhir saya';
