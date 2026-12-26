@@ -79,6 +79,7 @@ textarea.in{min-height:84px;resize:vertical}
 #detail dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 12px;font-size:15px}
 #detail dt{color:var(--muted);font-size:13px;font-weight:600;padding-top:2px}
 #detail dd{margin:0;min-width:0;overflow-wrap:anywhere;word-break:break-word;white-space:pre-wrap}
+.prog{border-left:3px solid var(--line);padding:6px 0 6px 10px;margin:8px 0;min-width:0;overflow-wrap:anywhere} .prog.selesai{border-left-color:var(--ok)} .prog .pf{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px} .prog .pf:empty{display:none} .prog .pf img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;border:1px solid var(--line);background:#000;display:block;cursor:zoom-in}
 #d-foto{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;min-width:0}
 #d-foto img{width:100%;min-width:0;max-width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;border:1px solid var(--line);background:#000;display:block;cursor:zoom-in}
 #besar{position:fixed;inset:0;background:#000;z-index:10;display:flex;align-items:center;justify-content:center}
@@ -169,6 +170,7 @@ textarea.in{min-height:84px;resize:vertical}
         <h2>Update progres pekerjaan</h2>
         <label class="f">Pekerjaan <span class="req">*</span><select class="in" id="p-bon"></select></label>
         <div class="muted" id="p-info"></div>
+        <div id="p-riwayat"></div>
         <label class="f">Status <span class="req">*</span><select class="in" id="p-status"></select></label>
         <label class="f">Catatan / kendala<textarea class="in" id="p-catatan" maxlength="1000" placeholder="contoh: Rangka sudah terpasang, tinggal pengecatan"></textarea></label>
         <div class="foto">
@@ -251,6 +253,7 @@ textarea.in{min-height:84px;resize:vertical}
     <dl id="d-isi"></dl>
     <div class="muted" id="d-fotoinfo"></div>
     <div id="d-foto"></div>
+    <div id="d-prog"></div>
     <div id="d-aksi" style="display:grid;gap:8px"></div>
   </div>
 </div>
@@ -273,6 +276,8 @@ function panggil(fn) {
   else if (fn === 'apiLaporan') k = {aksi: 'laporan', nama: a[0], pin: a[1]};
   else if (fn === 'apiUbah') k = {aksi: 'ubah', nama: a[0], pin: a[1], data: a[2]};
   else if (fn === 'apiSelesai') k = {aksi: 'selesai', nama: a[0], pin: a[1]};
+  else if (fn === 'apiRiwayatProgres') k = {aksi: 'progresriwayat', nama: a[0], pin: a[1], bon: a[2]};
+  else if (fn === 'apiFotoProgres') k = {aksi: 'fotoprogres', nama: a[0], pin: a[1], id: a[2]};
   else k = {aksi: 'simpan', nama: a[0], pin: a[1], data: a[2]};
   return fetch(URL_API, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify(k), redirect: 'follow'})
     .then(function (r) { if (!r.ok) throw new Error('Server tidak menjawab (kode ' + r.status + '). Coba lagi.'); return r.json(); },
@@ -473,6 +478,7 @@ function bukaDetail(x) {
     $('#d-ubah').onclick = function () { tutupDetail(); keUbah(x.nobon, false); };
     if ($('#d-langsung')) $('#d-langsung').onclick = function () { tutupDetail(); keUbah(x.nobon, true); };
   } else if (S.ga && x.nobon && x.grup !== 'selesai' && x.label !== 'Selesai / ditutup') aksi.innerHTML = '<div class="muted">Laporan ini belum ada di daftar tab Ubah. Tekan "Muat ulang daftar laporan" di tab Ubah, atau buka dulu file Monitoring GA di komputer.</div>';
+  muatRiwayatProgres(x.nobon || '', '#d-prog');
   $('#detail').hidden = false; document.body.style.overflow = 'hidden'; $('#detail').scrollTop = 0; $('#d-tutup').focus();
   if (!x.foto) return;
   panggil('apiFoto', S.nama, S.pin, x.nobon || x.id).then(function (d) {
@@ -484,7 +490,7 @@ function bukaDetail(x) {
       : 'Foto laporan ini tidak tersimpan di server HP (laporan diketik di Excel, atau fotonya sudah dipindahkan). Lihat fotonya di file Monitoring GA.';
   }).catch(function (e) { if (no === detailKe) $('#d-fotoinfo').textContent = 'Foto gagal dimuat di langkah mengambil foto dari server: ' + pesanGalat(e); });
 }
-function tutupDetail() { detailKe++; $('#detail').hidden = true; $('#besar').hidden = true; document.body.style.overflow = ''; $('#d-foto').innerHTML = ''; }
+function tutupDetail() { detailKe++; progKe['#d-prog'] = (progKe['#d-prog'] || 0) + 1; $('#d-prog').innerHTML = ''; $('#detail').hidden = true; $('#besar').hidden = true; document.body.style.overflow = ''; $('#d-foto').innerHTML = ''; }
 function keUbah(bon, langsung) {
   tab('ubah'); umsg('');
   $('#u-bon').value = bon; $('#u-bon').onchange();
@@ -503,6 +509,38 @@ $('#daftar').addEventListener('keydown', function (ev) {
   if (ev.key !== 'Enter' && ev.key !== ' ') return;
   var k = ev.target.closest('.item.klik'); if (k && ev.target === k) { ev.preventDefault(); bukaDetail((S.riwayat || [])[+k.dataset.i]); }
 });
+// ---------- riwayat progres satu pekerjaan (layar detail dan tab Progres)
+var progKe = {};
+function muatRiwayatProgres(bon, kotak) {
+  var el = $(kotak), no = progKe[kotak] = (progKe[kotak] || 0) + 1;
+  if (!bon) { el.innerHTML = ''; return; }
+  el.innerHTML = '<h3 class="subjudul">Riwayat progres</h3><div class="muted">Memuat riwayat progres…</div>';
+  panggil('apiRiwayatProgres', S.nama, S.pin, bon).then(function (d) {
+    if (no !== progKe[kotak]) return;
+    var p = d.progres || [];
+    el.innerHTML = '<h3 class="subjudul">Riwayat progres (' + p.length + ')</h3>' + (p.length ? p.map(function (x) {
+      return '<div class="prog' + (String(x.status).toLowerCase() === 'selesai' ? ' selesai' : '') + '"><div><b>' + esc(x.status || '-') + '</b> <span class="muted">· ' + esc(x.w) + (x.oleh ? ' · oleh ' + esc(x.oleh) : '') + (x.masuk ? '' : ' · belum masuk Excel') + '</span></div>' +
+        (x.catatan ? '<div>' + esc(x.catatan) + '</div>' : '') +
+        (x.nfoto ? '<button class="btn sec small" type="button" data-pf="' + esc(x.id) + '">Lihat foto (' + x.nfoto + ')</button><div class="pf"></div><div class="muted pfi"></div>' : '<div class="muted">tanpa foto</div>') + '</div>';
+    }).join('') : '<div class="muted">Belum ada update progres dari HP untuk pekerjaan ini.</div>');
+  }).catch(function (e) { if (no === progKe[kotak]) el.innerHTML = '<h3 class="subjudul">Riwayat progres</h3><div class="note bad">Riwayat gagal dimuat di langkah mengambil progres dari server: ' + esc(pesanGalat(e)) + '</div>'; });
+}
+function klikRiwayatProgres(ev) {
+  var im = ev.target.closest('.pf img'); if (im) { $('#besar img').src = im.src; $('#besar').hidden = false; return; }
+  var b = ev.target.closest('button[data-pf]'); if (!b) return;
+  var kotak = b.parentNode.querySelector('.pf'), info = b.parentNode.querySelector('.pfi');
+  b.disabled = true; info.textContent = 'Memuat foto…';
+  panggil('apiFotoProgres', S.nama, S.pin, b.dataset.pf).then(function (d) {
+    var f = d.foto || [];
+    kotak.innerHTML = f.map(function (u, i) { return '<img src="' + u + '" alt="Foto progres ' + (i + 1) + '">'; }).join('');
+    info.textContent = f.length ? 'Ketuk foto untuk memperbesar.' + (d.gagal ? ' ' + d.gagal + ' foto lain tidak terbaca.' : '') + (d.lebih ? ' ' + d.lebih + ' foto lain tidak ditampilkan.' : '')
+      : 'Foto update ini tidak tersimpan lagi di server HP (sudah dipindahkan). Lihat fotonya di file Monitoring GA.';
+    b.hidden = f.length > 0; b.disabled = false;
+  }).catch(function (e) { info.textContent = 'Foto gagal dimuat di langkah mengambil foto progres: ' + pesanGalat(e); b.disabled = false; });
+}
+$('#d-prog').addEventListener('click', klikRiwayatProgres);
+$('#p-riwayat').addEventListener('click', klikRiwayatProgres);
+$('#p-bon').addEventListener('change', function () { muatRiwayatProgres($('#p-bon').value, '#p-riwayat'); });
 // ---------- pekerjaan selesai (admin GA)
 function muatSelesai() {
   var b = $('#sel-segar'); b.disabled = true; $('#sel-pesan').innerHTML = ''; $('#sel-judul').textContent = 'Memuat pekerjaan selesai…';
@@ -538,7 +576,7 @@ $('#segar').onclick = function () {
 var idProgres = idBaru();
 function pmsg(h) { $('#p-msg').innerHTML = h; }
 function muatPekerjaan() {
-  $('#p-bon').innerHTML = '<option value="">Memuat…</option>';
+  $('#p-bon').innerHTML = '<option value="">Memuat…</option>'; $('#p-riwayat').innerHTML = '';
   panggil('apiPekerjaan', S.nama, S.pin).then(function (d) {
     S.kerja = d.pekerjaan || [];
     $('#p-bon').innerHTML = '<option value="">Pilih pekerjaan</option>' + S.kerja.map(function (x) { return '<option value="' + esc(x.bon) + '">' + esc(x.bon + ' — ' + x.masalah.slice(0, 60)) + '</option>'; }).join('');
