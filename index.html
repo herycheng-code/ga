@@ -436,7 +436,7 @@ function kartu(x, i) {
   var ug = String(x.urgensi || '').toLowerCase(), uk = ug === 'darurat' ? 'u-darurat' : ug === 'penting' ? 'u-penting' : ug ? 'u-biasa' : '';
   var ket = baru ? [x.w, x.umur, x.pelapor && S.ga ? 'oleh ' + x.pelapor : '', x.lokasi].filter(function (t) { return t; }).map(esc).join(' · ') : esc(x.waktu) + ' · ' + esc(x.lokasi);
   return '<div class="item klik ' + esc(kls) + ' ' + uk + '" data-i="' + i + '" role="button" tabindex="0" aria-label="Lihat detail ' + esc(x.nobon || 'laporan') + '"><div class="top"><b>' + esc(x.nobon || 'Belum ada No. Bon') + '</b><span class="pills">' + (uk ? '<span class="pill ' + uk + '">' + esc(x.urgensi) + '</span>' : '') + '<span class="pill ' + esc(kls) + '">' + esc(st) + '</span></span></div>' +
-    '<div>' + esc(x.masalah) + '</div><div class="muted">' + ket + (x.selesaiW ? ' · selesai ' + esc(x.selesaiW) : '') + (x.foto ? ' · ada foto' : ' · tanpa foto') + (x.map ? ' · <a target="_blank" rel="noopener" href="' + esc(x.map) + '">peta</a>' : '') + '</div></div>';
+    '<div>' + esc(x.masalah) + '</div>' + (x.grup === 'selesai' && x.warna !== 'batal' ? '<div><b>Selesai: ' + (x.selesaiW ? esc(x.selesaiW) : 'tanggal tidak tercatat di HP') + '</b></div>' : '') + '<div class="muted">' + (x.grup === 'selesai' ? 'Lapor ' : '') + ket + (x.foto ? ' · ada foto' : ' · tanpa foto') + (x.map ? ' · <a target="_blank" rel="noopener" href="' + esc(x.map) + '">peta</a>' : '') + '</div></div>';
 }
 function gambarDaftar(r) {
   r = (r || []).filter(function (x) { return x.grup !== 'baru'; }); S.riwayat = r;      // v1.7: bagian "Laporan terbaru 7 hari" dibuang (sudah ada tab Selesai)
@@ -545,7 +545,10 @@ $('#p-bon').addEventListener('change', function () { muatRiwayatProgres($('#p-bo
 function muatSelesai() {
   var b = $('#sel-segar'); b.disabled = true; $('#sel-pesan').innerHTML = ''; $('#sel-judul').textContent = 'Memuat pekerjaan selesai…';
   panggil('apiSelesai', S.nama, S.pin).then(function (d) {
-    var r = d.selesai || []; S.selesai = r;
+    var r = (d.selesai || []).slice();
+    function msT(t) { var m = /^(\d{1,2})-(\d{1,2})-(\d{4})(?:\s+(\d{1,2}):(\d{2}))?/.exec(String(t || '')); return m ? new Date(+m[3], +m[2] - 1, +m[1], +(m[4] || 0), +(m[5] || 0)).getTime() : 0; }
+    r.sort(function (a, b) { var sa = msT(a.selesaiW), sb = msT(b.selesaiW); return sa !== sb ? sb - sa : msT(b.w) - msT(a.w); });      // v1.9: urut tanggal selesai, terbaru di atas; yang tanpa tanggal selesai di bawah
+    S.selesai = r;
     $('#sel-judul').textContent = 'Pekerjaan selesai (' + (d.jumlah || r.length) + ')' + (d.jumlah > r.length ? ', ' + r.length + ' terbaru ditampilkan' : '');
     if (d.tanpaDaftar) $('#sel-pesan').innerHTML = '<div class="note warn">Daftar laporan dari Excel belum ada di server. Buka dulu file Monitoring GA di komputer supaya daftar ini lengkap.</div>';
     $('#daftar-selesai').innerHTML = r.length ? r.map(kartu).join('') : '<div class="card"><span class="muted">Belum ada pekerjaan selesai yang tercatat.</span></div>';
