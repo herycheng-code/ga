@@ -168,6 +168,7 @@ textarea.in{min-height:84px;resize:vertical}
     <div id="t-progres" hidden>
       <div class="card">
         <h2>Update progres pekerjaan</h2>
+        <div class="note info">Kirim update setiap ada kemajuan, tidak hanya saat selesai. Update sebelumnya tetap tersimpan dan tampil di Riwayat progres.</div>
         <label class="f">Pekerjaan <span class="req">*</span><select class="in" id="p-bon"></select></label>
         <div class="muted" id="p-info"></div>
         <div id="p-riwayat"></div>
@@ -190,6 +191,7 @@ textarea.in{min-height:84px;resize:vertical}
     <div id="t-ubah" hidden>
       <div class="card">
         <h2>Ubah laporan yang sudah ada</h2>
+        <div class="note info">Tab ini untuk membetulkan isi laporan (lokasi, nama barang, uraian masalah, foto). Laporan progres harian diisi di tab <b>Progres</b>, bukan di sini.</div>
         <label class="f">Laporan <span class="req">*</span><select class="in" id="u-bon"></select></label>
         <div class="muted" id="u-info"></div>
         <div id="u-isian" hidden style="display:grid;gap:12px">
@@ -519,7 +521,7 @@ function muatRiwayatProgres(bon, kotak) {
     if (no !== progKe[kotak]) return;
     var p = d.progres || [];
     el.innerHTML = '<h3 class="subjudul">Riwayat progres (' + p.length + ')</h3>' + (p.length ? p.map(function (x) {
-      return '<div class="prog' + (String(x.status).toLowerCase() === 'selesai' ? ' selesai' : '') + '"><div><b>' + esc(x.status || '-') + '</b> <span class="muted">· ' + esc(x.w) + (x.oleh ? ' · oleh ' + esc(x.oleh) : '') + (x.masuk ? '' : ' · belum masuk Excel') + '</span></div>' +
+      return '<div class="prog' + (String(x.status).toLowerCase() === 'selesai' ? ' selesai' : '') + '"><div><b>' + esc(x.status === 'On Progress' ? 'Sedang dikerjakan' : (x.status || '-')) + '</b> <span class="muted">· ' + esc(x.w) + (x.oleh ? ' · oleh ' + esc(x.oleh) : '') + (x.masuk ? '' : ' · belum masuk Excel') + '</span></div>' +
         (x.catatan ? '<div>' + esc(x.catatan) + '</div>' : '') +
         (x.nfoto ? '<button class="btn sec small" type="button" data-pf="' + esc(x.id) + '">Lihat foto (' + x.nfoto + ')</button><div class="pf"></div><div class="muted pfi"></div>' : '<div class="muted">tanpa foto</div>') + '</div>';
     }).join('') : '<div class="muted">Belum ada update progres dari HP untuk pekerjaan ini.</div>');
@@ -583,7 +585,8 @@ function muatPekerjaan() {
   panggil('apiPekerjaan', S.nama, S.pin).then(function (d) {
     S.kerja = d.pekerjaan || [];
     $('#p-bon').innerHTML = '<option value="">Pilih pekerjaan</option>' + S.kerja.map(function (x) { return '<option value="' + esc(x.bon) + '">' + esc(x.bon + ' — ' + x.masalah.slice(0, 60)) + '</option>'; }).join('');
-    $('#p-status').innerHTML = '<option value="">Pilih</option>' + (d.status || []).map(function (x) { return '<option>' + esc(x) + '</option>'; }).join('');
+    var st = (d.status || []).slice(); st.sort(function (a, b) { return (a === 'On Progress' ? 0 : 1) - (b === 'On Progress' ? 0 : 1); });      // v2.0: update harian paling atas
+    $('#p-status').innerHTML = '<option value="">Pilih</option>' + st.map(function (x) { return '<option value="' + esc(x) + '">' + esc(x === 'On Progress' ? 'Sedang dikerjakan (update harian)' : x) + '</option>'; }).join('');
     $('#p-info').textContent = S.kerja.length ? '' : 'Belum ada pekerjaan berjalan. Daftar ini diperbarui setiap file Excel Monitoring GA dibuka.';
   }).catch(function (e) { $('#p-bon').innerHTML = '<option value="">Gagal memuat</option>'; pmsg('<div class="note bad">' + esc(pesanGalat(e)) + '</div>'); });
 }
@@ -657,6 +660,7 @@ $('#u-kirim').onclick = function () {
            masalah: $('#u-masalah').value.trim(), spek: $('#u-spek').value.trim(), urgensi: $('#u-urgensi').value, fotos: S.fotosU};
   if (x.jalur) { k.jalur = S.uLangsung === 'Ya' ? 'Langsung' : 'Tidak'; k.pengadaan = S.uLangsung === 'Ya' ? S.uPengadaan : 'Tidak'; }
   if (!k.masalah) { umsg('<div class="note warn">Masalah / pekerjaan yang diminta tidak boleh kosong.</div>'); return; }
+  if (/^\s*update\b/i.test(k.masalah) && k.masalah !== String(x.masalah || '').trim()) { umsg('<div class="note warn">Laporan progres diisi di tab <b>Progres</b>, bukan di sini. Isian Masalah adalah uraian pekerjaannya; jangan diganti dengan update harian.</div>'); return; }
   if (k.map && !/^https?:\/\//i.test(k.map)) { umsg('<div class="note warn">Link Google Map harus diawali http.</div>'); return; }
   var b = $('#u-kirim'); b.disabled = true; b.textContent = 'Menyimpan…'; umsg('');
   panggil('apiUbah', S.nama, S.pin, k).then(function () {
