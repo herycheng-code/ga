@@ -357,6 +357,16 @@ function kosongkan() {
 
 // ---------- foto: diperkecil di HP supaya cepat terkirim; sampai MAKS_JML_FOTO per kiriman
 var MAKS_JML_FOTO = 4;
+// v2.1: foto hitam (lensa tertutup) ditolak. Gelap = rata-rata kecerahan sangat rendah DAN hampir tidak ada bagian yang terang.
+function fotoGelap(c) {
+  try {
+    var k = document.createElement('canvas'); k.width = 48; k.height = 48;
+    var x = k.getContext('2d'); x.drawImage(c, 0, 0, 48, 48);
+    var d = x.getImageData(0, 0, 48, 48).data, jml = 0, terang = 0, n = d.length / 4;
+    for (var i = 0; i < d.length; i += 4) { var l = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; jml += l; if (l > 70) terang++; }
+    return (jml / n) < 24 && (terang / n) < 0.02;
+  } catch (e) { return false; }
+}
 function buatFoto(pre, simpan, labelAwal) {
   function gambar() {
     var a = S[simpan], kotak = $('#' + pre + '-daftar');
@@ -379,6 +389,7 @@ function buatFoto(pre, simpan, labelAwal) {
       URL.revokeObjectURL(url); el.value = '';
       try { u = c.toDataURL('image/jpeg', 0.72); } catch (e) { u = ''; }
       if (!u) { $('#' + pre + '-finfo').textContent = 'Foto tidak bisa diproses. Coba lagi.'; return; }
+      if (fotoGelap(c)) { $('#' + pre + '-finfo').innerHTML = '<span style="color:var(--bad);font-weight:700">Foto terlalu gelap, tidak dipakai. Ambil ulang: pastikan lensa tidak tertutup dan objeknya terlihat.</span>'; toast('Foto terlalu gelap, ambil ulang.'); return; }      // v2.1
       if (S[simpan].length < MAKS_JML_FOTO) S[simpan].push(u);
       gambar();
     };
